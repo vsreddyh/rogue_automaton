@@ -20,6 +20,7 @@ jobs:
         run: |
           curl -fsSL https://opencode.ai/install | bash
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.opencode/bin:$PATH"
           opencode --version
 
       - name: Run OpenCode review
@@ -29,12 +30,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENCODE_PERMISSION: '{"bash":{"*":"deny","gh*":"allow","gh pr review*":"deny"}}'
-          # external_directory defaults to "ask" and CI has no one to answer,
-          # so an "ask" on any external path hung the runner until the 15-min
-          # backstop cancelled the job. Default unknown external paths to
-          # "deny" (fail fast) and pre-approve only the temp dir (inline
-          # runtime config, CI-only).
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"*":"deny","/tmp/*":"allow"}}}'
           PROMPT: |
             Review this pull request (Go project — check gofmt, go vet cleanliness, error handling, and concurrency safety):
             - Check for code quality issues
