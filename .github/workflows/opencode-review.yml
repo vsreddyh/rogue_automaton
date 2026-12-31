@@ -37,10 +37,11 @@ jobs:
           MODEL: opencode-go/hy4-flash
           USE_GITHUB_TOKEN: "true"
           # external_directory defaults to "ask" and CI has no one to answer,
-          # so the agent hung forever on its first /tmp access. Pre-approve
-          # only the temp dir (inline runtime config, CI-only); every other
-          # external path still asks.
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"/tmp/*":"allow"}}}'
+          # so an "ask" on any external path hung the runner until the 15-min
+          # backstop cancelled the job. Default unknown external paths to
+          # "deny" (fail fast) and pre-approve only the temp dir (inline
+          # runtime config, CI-only).
+          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"*":"deny","/tmp/*":"allow"}}}'
           PROMPT: |
             Review this pull request (Go project — check gofmt, go vet cleanliness, error handling, and concurrency safety):
             - Check for code quality issues
