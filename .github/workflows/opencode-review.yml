@@ -16,19 +16,33 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: anomalyco/opencode/github@latest
+      - name: Cache opencode
+        uses: actions/cache@v4
+        with:
+          path: ~/.opencode/bin
+          key: opencode-${{ runner.os }}-${{ runner.arch }}-v1.19.6
+
+      - name: Install opencode (pinned v1.19.6)
+        run: |
+          if [ ! -x "$HOME/.opencode/bin/opencode" ] || [ "$("$HOME/.opencode/bin/opencode" --version)" != "1.19.6" ]; then
+            curl -fsSL https://opencode.ai/install | bash -s -- --version 1.19.6 --no-modify-path
+          fi
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+
+      - name: Run OpenCode review
+        run: opencode github run
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODEL: opencode-go/hy4-flash
+          USE_GITHUB_TOKEN: "true"
           # external_directory defaults to "ask" and CI has no one to answer,
-          # so the agent hung forever on its first /tmp access. Pre-approve
-          # only the temp dir (inline runtime config, CI-only); every other
-          # external path still asks.
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"/tmp/*":"allow"}}}'
-        with:
-          model: opencode-go/hy4-flash
-          use_github_token: true
-          prompt: |
+          # so an "ask" on any external path hung the runner until the 15-min
+          # backstop cancelled the job. Default unknown external paths to
+          # "deny" (fail fast) and pre-approve only the temp dir (inline
+          # runtime config, CI-only).
+          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"*":"deny","/tmp/*":"allow"}}}'
+          PROMPT: |
             Review this pull request (Go project — check gofmt, go vet cleanliness, error handling, and concurrency safety):
             - Check for code quality issues
             - Look for potential bugs and security problems
