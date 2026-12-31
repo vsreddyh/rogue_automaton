@@ -20,6 +20,7 @@ jobs:
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: 1.19.6
           # external_directory defaults to "ask" and CI has no one to answer,
           # so the agent hung forever on its first /tmp access. Pre-approve
           # only the temp dir (inline runtime config, CI-only); every other
