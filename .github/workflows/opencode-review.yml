@@ -16,36 +16,27 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Cache opencode
-        uses: actions/cache@v4
-        with:
-          path: ~/.opencode/bin
-          key: opencode-${{ runner.os }}-${{ runner.arch }}-v1.19.6
-
-      - name: Install opencode (pinned v1.19.6)
+      - name: Install opencode (latest)
         run: |
-          if [ ! -x "$HOME/.opencode/bin/opencode" ] || [ "$("$HOME/.opencode/bin/opencode" --version)" != "1.19.6" ]; then
-            curl -fsSL https://opencode.ai/install | bash -s -- --version 1.19.6 --no-modify-path
-          fi
+          curl -fsSL https://opencode.ai/install | bash
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.opencode/bin:$PATH"
+          opencode --version
 
       - name: Run OpenCode review
-        run: opencode github run
+        run: opencode run --auto -m opencode-go/hy4-flash "$PROMPT"
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MODEL: opencode-go/hy4-flash
-          USE_GITHUB_TOKEN: "true"
-          # external_directory defaults to "ask" and CI has no one to answer,
-          # so an "ask" on any external path hung the runner until the 15-min
-          # backstop cancelled the job. Default unknown external paths to
-          # "deny" (fail fast) and pre-approve only the temp dir (inline
-          # runtime config, CI-only).
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"*":"deny","/tmp/*":"allow"}}}'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENCODE_CONFIG_CONTENT: '{"websearch":false,"permissions":[{"action":"shell","resource":"*","effect":"deny"},{"action":"shell","resource":"gh pr comment *","effect":"allow"},{"action":"shell","resource":"gh pr diff *","effect":"allow"},{"action":"shell","resource":"gh pr view *","effect":"allow"},{"action":"edit","resource":"*","effect":"deny"},{"action":"execute","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"shell","resource":"gh pr review *","effect":"deny"},{"action":"shell","resource":"gh pr comment *--body-file*","effect":"deny"}],"policies":[{"action":"tool.use","resource":"shell:*","effect":"deny"},{"action":"tool.use","resource":"shell:gh pr comment *","effect":"allow"},{"action":"tool.use","resource":"shell:gh pr diff *","effect":"allow"},{"action":"tool.use","resource":"shell:gh pr view *","effect":"allow"},{"action":"tool.use","resource":"edit:*","effect":"deny"},{"action":"tool.use","resource":"execute:*","effect":"deny"},{"action":"tool.use","resource":"webfetch:*","effect":"deny"},{"action":"tool.use","resource":"websearch:*","effect":"deny"},{"action":"tool.use","resource":"shell:gh pr review *","effect":"deny"},{"action":"tool.use","resource":"shell:gh pr comment *--body-file*","effect":"deny"}]}'
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PROMPT: |
+            Review statically using only the allowed `gh pr diff`, `gh pr view`, and `gh pr comment` commands; do not run builds, edits, or other shell commands.
+            First run `gh pr diff ${{ github.event.pull_request.number }}` to inspect the PR changes before reviewing.
             Review this pull request (Go project — check gofmt, go vet cleanliness, error handling, and concurrency safety):
             - Check for code quality issues
             - Look for potential bugs and security problems
             - Suggest concrete improvements
-            - Post your findings as a PR comment, concise and actionable.
+            - Post your findings as a PR comment using `gh pr comment ${{ github.event.pull_request.number }} --body ...`; do NOT approve the PR. Keep it concise and actionable.
               If the PR is trivial or has no issues, say so briefly instead of nitpicking.
